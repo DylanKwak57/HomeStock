@@ -1,45 +1,105 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import CategoryTabs from './components/CategoryTabs'
 import ItemGrid from './components/ItemGrid'
 import Cart from './components/Cart'
 import SuccessScreen from './components/SuccessScreen'
 import { useCart } from './hooks/useCart'
+import { ITEMS } from './data/items'
 
 const WEBHOOK_URL = 'https://n8n-to-td.vercel.app/api/webhook/homestock-order'
+const PENDING_ORDER_KEY = 'homestock.pending-order.v1'
+const REQUEST_TIMEOUT_MS = 25_000
+
+function loadPendingOrder() {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_ORDER_KEY) || 'null')
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value?.requestId || '') && Array.isArray(value?.items) && value.items.length && Number.isInteger(value?.totalItems) ? value : null
+  } catch {
+    return null
+  }
+}
+
+function newRequestId() {
+  if (crypto.randomUUID) return crypto.randomUUID()
+  if (!crypto.getRandomValues) throw new Error('secure UUID unavailable')
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  return [...bytes].map((b, i) => `${b.toString(16).padStart(2, '0')}${[3, 5, 7, 9].includes(i) ? '-' : ''}`).join('')
+}
+
+const catalogById = Object.values(ITEMS).flat().reduce((result, item) => ({ ...result, [item.id]: item }), {})
+const presentItems = (items) => items.map((item) => ({ ...catalogById[item.id], ...item, photo: catalogById[item.id]?.photo }))
 
 export default function App() {
   const [activeCategory, setActiveCategory] = useState('laundry')
-  const [view, setView] = useState('main') // main | cart | success
+  const [pendingOrder, setPendingOrder] = useState(loadPendingOrder)
+  const [view, setView] = useState(() => loadPendingOrder() ? 'cart' : 'main') // main | cart | success
   const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const inFlight = useRef(false)
+  const successTimer = useRef()
   const { add, subtract, remove, clear, getQty, isSelected, totalItems, uniqueCount, getSelectedItems } = useCart()
 
+  useEffect(() => () => clearTimeout(successTimer.current), [])
+
   const handleSubmit = async () => {
-    if (submitting) return
-    setSubmitting(true)
+    if (submitting || inFlight.current || pendingOrder) return
     const items = getSelectedItems()
-
-    if (WEBHOOK_URL) {
-      try {
-        await fetch(WEBHOOK_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            items: items.map((i) => ({ id: i.id, name: i.name, name_ko: i.name_ko, qty: i.qty, store: i.store, orderer: i.orderer })),
-            timestamp: new Date().toISOString(),
-            totalItems: items.reduce((sum, i) => sum + i.qty, 0),
-          }),
-        })
-      } catch {
-        // 오프라인 시에도 성공 화면 표시
-      }
+    if (!items.length) return
+    let requestId
+    try { requestId = newRequestId() } catch {
+      setSubmitError('เบราว์เซอร์นี้ไม่รองรับการส่งรายการอย่างปลอดภัย')
+      setView('cart')
+      return
     }
+    const order = {
+      requestId,
+      timestamp: new Date().toISOString(),
+      items: items.map((i) => ({ id: i.id, name: i.name, name_ko: i.name_ko, qty: i.qty, store: i.store, orderer: i.orderer })),
+      totalItems: items.reduce((sum, i) => sum + i.qty, 0),
+    }
+    try { localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(order)) } catch {
+      setSubmitError('บันทึกรายการเพื่อส่งซ้ำไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์')
+      setView('cart')
+      return
+    }
+    setPendingOrder(order)
+    await submitOrder(order)
+  }
 
-    setView('success')
-    setTimeout(() => {
-      setView('main')
-      setSubmitting(false)
+  const submitOrder = async (order = pendingOrder) => {
+    if (submitting || inFlight.current || !order) return
+    inFlight.current = true
+    setSubmitting(true)
+    setSubmitError('')
+    const abort = new AbortController()
+    const timeout = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS)
+    try {
+      const response = await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': order.requestId },
+          signal: abort.signal,
+          body: JSON.stringify(order),
+      })
+      let confirmation
+      try { confirmation = await response.json() } catch { confirmation = null }
+      if (!response.ok || confirmation?.ok !== true || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(confirmation?.pageId || '')) {
+        throw new Error(typeof confirmation?.error === 'string' && confirmation.error.endsWith('RECONCILIATION_REQUIRED') ? 'reconciliation' : 'unconfirmed')
+      }
+      try { localStorage.removeItem(PENDING_ORDER_KEY) } catch { /* server confirmation remains authoritative */ }
+      setPendingOrder(null)
       clear()
-    }, 3000)
+      setView('success')
+      successTimer.current = setTimeout(() => setView('main'), 3000)
+    } catch (error) {
+      // Preserve this exact payload/key; a timeout may have reached the server.
+      setSubmitError(error?.message === 'secure UUID unavailable' ? 'เบราว์เซอร์นี้ไม่รองรับการส่งรายการอย่างปลอดภัย' : error?.message === 'reconciliation' ? 'รายการนี้กำลังรอตรวจสอบ กรุณาติดต่อผู้ดูแลระบบ โดยรายการเดิมยังถูกเก็บไว้' : 'ยังยืนยันรายการไม่ได้ กรุณาลองส่งซ้ำด้วยรายการเดิม')
+    } finally {
+      clearTimeout(timeout)
+      inFlight.current = false
+      setSubmitting(false)
+    }
   }
 
   if (view === 'success') return <SuccessScreen />
@@ -47,13 +107,15 @@ export default function App() {
   if (view === 'cart') {
     return (
       <Cart
-        items={getSelectedItems()}
+        items={presentItems(pendingOrder?.items || getSelectedItems())}
         onAdd={add}
         onSubtract={subtract}
         onRemove={remove}
-        onSubmit={handleSubmit}
-        onBack={() => setView('main')}
+        onSubmit={pendingOrder ? () => submitOrder() : handleSubmit}
+        onBack={() => !pendingOrder && setView('main')}
         submitting={submitting}
+        locked={Boolean(pendingOrder)}
+        error={submitError}
       />
     )
   }
