@@ -6,6 +6,7 @@ export const CATEGORIES = [
   { id: 'paper', icon: '🧻', label: 'กระดาษ' },
   { id: 'drink', icon: '🥤', label: 'เครื่องดื่ม' },
   { id: 'pet', icon: '🐾', label: 'สัตว์เลี้ยง' },
+  { id: 'garden', icon: '🌿', label: 'สวน' },
   { id: 'other', icon: '📦', label: 'อื่นๆ' },
 ]
 
@@ -40,6 +41,7 @@ export const ITEMS = {
     { id: 'kitchen_06', photo: 'images/kitchen_06.jpg', name: 'น้ำมัน BERTOLLI', name_ko: '베르톨리 올리브유', store: 'Big C', orderer: 'Aeey' },
     { id: 'kitchen_07', photo: 'images/kitchen_07.jpg', name: 'น้ำมันองุ่น', name_ko: '포도씨유', store: 'Big C', orderer: 'Aeey' },
     { id: 'kitchen_08', photo: 'images/kitchen_08.jpg', name: 'น้ำยาล้างจาน ซัลไลน์', name_ko: '살라인 주방세제', store: 'Big C', orderer: 'Aeey' },
+    { id: 'kitchen_09', photo: 'images/kitchen_09.jpg', name: 'มาม่าเกาหลี Shin Ramyun Black', name_ko: '신라면 블랙', store: '', orderer: 'Aeey' },
   ],
   paper: [
     { id: 'paper_01', photo: 'images/paper_01.jpg', name: 'ทิชชู่เปียก', name_ko: '물티슈', store: 'Big C', orderer: 'Aeey' },
@@ -61,6 +63,15 @@ export const ITEMS = {
     { id: 'drink_05', photo: 'images/drink_05.jpg', name: 'Coke Zero', name_ko: '코크 제로', store: 'Marko', orderer: 'Aeey' },
     { id: 'drink_06', photo: 'images/drink_06.jpg', name: 'นมไทยเดนมาร์ค รสช๊อกโกแลต', name_ko: '타이덴마크 초코우유', store: 'Marko', orderer: 'Aeey' },
     { id: 'drink_07', photo: 'images/drink_07.jpg', name: 'นม Almond', name_ko: '아몬드우유', store: 'Big C', orderer: 'Aeey' },
+    { id: 'drink_08', photo: 'images/drink_08.jpg', name: 'นมกล้วย ยก\u2060ลัง', name_ko: '빙그레 바나나우유 1박스(24개)', store: 'Shopee', orderer: 'Dylan' },
+    { id: 'drink_09', photo: 'images/drink_09.jpg', name: 'นมเมล่อน ยก\u2060ลัง', name_ko: '빙그레 메론우유 1박스(24개)', store: 'Shopee', orderer: 'Dylan' },
+    { id: 'drink_10', photo: 'images/drink_10.jpg', name: 'นมสตรอว์เบอร์รี่ ยก\u2060ลัง', name_ko: '빙그레 딸기우유 1박스(24개)', store: 'Shopee', orderer: 'Dylan' },
+  ],
+  garden: [
+    { id: 'garden_01', photo: 'images/garden_01.jpg', name: 'ยาฟาโบซิน 25 (ซองสีฟ้า)', name_ko: '올리브 분무약 파란 봉지(ฟาโบซิน)', store: 'Shopee', orderer: 'Dylan' },
+    { id: 'garden_02', photo: 'images/garden_02.jpg', name: 'ยาช้างธาร่า (ซองสีชมพู)', name_ko: '올리브 분무약 분홍 봉지(ช้างธาร่า)', store: 'Shopee', orderer: 'Dylan' },
+    { id: 'garden_03', photo: 'images/garden_03.jpg', name: 'เทนชั่น ที-7', name_ko: '올리브 분무 전착제(เทนชั่น)', store: 'Shopee', orderer: 'Dylan' },
+    { id: 'garden_04', photo: 'images/garden_04.jpg', name: 'ปุ๋ย 25-7-7 เรือใบไข่มุก', name_ko: '올리브 비료 25-7-7', store: 'Shopee', orderer: 'Dylan' },
   ],
   pet: [
     { id: 'pet_01', photo: 'images/pet_01.jpg', name: 'ขนมสุนัข', name_ko: '강아지 간식', store: 'Shopee', orderer: 'Dylan' },
