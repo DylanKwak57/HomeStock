@@ -6,7 +6,7 @@ import SuccessScreen from './components/SuccessScreen'
 import { useCart } from './hooks/useCart'
 import { ITEMS } from './data/items'
 
-const WEBHOOK_URL = 'https://n8n-to-td.vercel.app/api/webhook/homestock-order'
+const WEBHOOK_URL = 'https://k-family-pied.vercel.app/api/homestock-order'
 const PENDING_ORDER_KEY = 'homestock.pending-order.v1'
 const REQUEST_TIMEOUT_MS = 25_000
 
