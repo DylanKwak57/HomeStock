@@ -77,4 +77,24 @@ describe('HomeStock submission durability', () => {
     resolve(response(200, { ok: true, pageId }))
     await screen.findByText('ส่งแล้ว!')
   })
+
+  it.each([
+    ['a new order', false],
+    ['a restored pending order', true],
+  ])('never sends %s from the dev screen and leaves storage untouched', async (_name, restored) => {
+    if (restored) localStorage.setItem(pendingKey, JSON.stringify({ requestId, items: [{ id: 'laundry_01', name: 'ไฮเตอร์', qty: 1 }], totalItems: 1 }))
+    const before = localStorage.getItem(pendingKey)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubEnv('MODE', 'development'); vi.resetModules()
+    try {
+      const { default: DevApp } = await import('./App')
+      render(<DevApp />)
+      if (!restored) selectAndOpenCart()
+      fireEvent.click(screen.getByRole('button', { name: /ส่งรายการ/ }))
+      await Promise.resolve()
+      expect(warn).toHaveBeenCalledWith('시험 화면 — 전송 안 함')
+      expect(fetch).not.toHaveBeenCalled()
+      expect(localStorage.getItem(pendingKey)).toBe(before)
+    } finally { vi.unstubAllEnvs(); vi.resetModules() }
+  })
 })
