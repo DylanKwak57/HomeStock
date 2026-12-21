@@ -2,6 +2,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
+// 빌드본과 같은 조건(DEV=false)으로 App 을 불러온다 — vitest 는 원래 DEV=true 라 발송이 막힌다. fetch 는 아래에서 늘 가짜다
+vi.hoisted(() => vi.stubEnv('DEV', false))
+
 const pendingKey = 'homestock.pending-order.v1'
 const requestId = '123e4567-e89b-42d3-a456-426614174000'
 const pageId = '11111111-1111-8111-8111-111111111111'
@@ -78,14 +81,24 @@ describe('HomeStock submission durability', () => {
     await screen.findByText('ส่งแล้ว!')
   })
 
+  it('sends to the real order address in the built app', async () => {
+    fetch.mockResolvedValue(response(200, { ok: true, pageId }))
+    render(<App />); selectAndOpenCart()
+    fireEvent.click(screen.getByRole('button', { name: /ส่งรายการ/ }))
+    await screen.findByText('ส่งแล้ว!')
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://k-family-pied.vercel.app/api/homestock-order'])
+  })
+
   it.each([
-    ['a new order', false],
-    ['a restored pending order', true],
-  ])('never sends %s from the dev screen and leaves storage untouched', async (_name, restored) => {
+    ['a new order', false, 'development'],
+    ['a restored pending order', true, 'development'],
+    ['a new order (--mode test)', false, 'test'],
+    ['a restored pending order (--mode production)', true, 'production'],
+  ])('never sends %s from the dev screen and leaves storage untouched', async (_name, restored, mode) => {
     if (restored) localStorage.setItem(pendingKey, JSON.stringify({ requestId, items: [{ id: 'laundry_01', name: 'ไฮเตอร์', qty: 1 }], totalItems: 1 }))
     const before = localStorage.getItem(pendingKey)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    vi.stubEnv('MODE', 'development'); vi.resetModules()
+    vi.stubEnv('DEV', true); vi.stubEnv('MODE', mode); vi.resetModules()
     try {
       const { default: DevApp } = await import('./App')
       render(<DevApp />)

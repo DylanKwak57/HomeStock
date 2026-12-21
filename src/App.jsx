@@ -6,8 +6,8 @@ import SuccessScreen from './components/SuccessScreen'
 import { useCart } from './hooks/useCart'
 import { ITEMS } from './data/items'
 
-// 개발 화면(vite dev)에서는 실제 주문이 나가지 않게 주소를 비운다. 빌드본은 DEV=false 라 늘 아래 주소 그대로 · 시험(MODE=test)은 fetch 를 가짜로 바꿔 쓴다
-const WEBHOOK_URL = import.meta.env.DEV && import.meta.env.MODE !== 'test' ? '' : 'https://k-family-pied.vercel.app/api/homestock-order'
+// 개발 화면(vite dev)에서는 실제 주문이 나가지 않게 주소를 비운다. --mode 와 상관없다. 빌드본은 DEV=false 라 늘 아래 주소 그대로
+const WEBHOOK_URL = import.meta.env.DEV ? '' : 'https://k-family-pied.vercel.app/api/homestock-order'
 const warnNotSent = () => console.warn('시험 화면 — 전송 안 함')
 const PENDING_ORDER_KEY = 'homestock.pending-order.v1'
 const REQUEST_TIMEOUT_MS = 25_000
